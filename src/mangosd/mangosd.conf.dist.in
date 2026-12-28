@@ -1956,3 +1956,144 @@ Dummy.Debug2 = 0
 OutdoorRunSpeed.Enabled = 0
 Hardcore.Enabled = 0
 CraftsmanBoard.Enabled = 0
+
+###################################################################################################################
+# PROGRESSION
+#
+#    Phases
+#        Progress counts only the dedicated Phase creatures, or a Phase Envoy turn-in.
+#        When a phase is ready, a Game Master confirms the next phase at a Phase Envoy.
+#        1 - Level 60. Molten Core and Onyxia are open. Outland is closed.
+#            Goal: kill Phase Blackrock and Phase Dark Iron, or contribute at a Phase Envoy.
+#            Phase Blackrock: Redridge Mountains, Burning Steppes, Blackrock Mountain / Searing Gorge.
+#            Phase Dark Iron: Loch Modan, Searing Gorge, Badlands, Wetlands, Burning Steppes,
+#            Arathi Highlands, Dun Morogh.
+#        2 - Blackwing Lair and Zul'Gurub open.
+#            Goal: kill Phase Dragon, or contribute at a Phase Envoy.
+#            Phase Dragon: Burning Steppes, Redridge Mountains, Badlands, Elwynn Forest, Searing Gorge.
+#        3 - After the kill goal, the Scarab Gong and the Ahn'Qiraj war follow.
+#            The gates open after the war. Gathering and supply transport are skipped.
+#            Goal: kill Phase Silithus, or contribute at a Phase Envoy.
+#            Phase Silithus: Silithus, and the Feralas border.
+#        4 - Naxxramas opens.
+#            Goal: kill Phase Scourge, or contribute at a Phase Envoy.
+#            Phase Scourge: Western Plaguelands, Eastern Plaguelands, Tirisfal Glades, Quel'thalas,
+#            Stratholme, Scholomance.
+#        5 - Level 70 and Outland open.
+#            Goal: kill Phase Demon, or contribute at a Phase Envoy.
+#            Phase Demon: Blasted Lands, Deadwind Pass, Stranglethorn Vale, Swamp of Sorrows.
+#
+#    Progression.Enabled
+#        Progressive world unlock. Phase 1 starts at level 60 with Molten Core and Onyxia.
+#        While enabled, the current phase and progress are announced in English every 10 minutes.
+#        Default: 1
+#
+#    Progression.ForcePhase
+#        0 = use the saved phase. 1-5 = force that phase on startup.
+#        Default: 0
+#
+#    Progression.Reset
+#        If 1, reset phase and all progress to the beginning on startup.
+#        Set this back to 0 after the reset, otherwise the next restart resets again.
+#        Default: 0
+#
+#    Progression.Phase1.KillGoal / Phase2 / Phase3 / Phase4 / Phase5
+#        Server-wide kill counts required to finish those phases.
+#        A Phase Envoy turn-in adds Progression.Contribute.Kills. The gold and Runecloth costs are set below.
+#        Killing a 40-man raid end boss adds Progression.BossKill.Kills.
+#
+#    Progression.Phase1.Spawn.Blackrock
+#        How many Phase Blackrock creatures are active. The database keeps the full spawn list.
+#        A lower value keeps a spread of those points. 0 disables this creature.
+#        Default: 135
+#
+#    Progression.Phase1.Spawn.DarkIron
+#        How many Phase Dark Iron creatures are active.
+#        Default: 418
+#
+#    Progression.Phase2.Spawn.Dragon
+#        How many Phase Dragon creatures are active.
+#        Default: 95
+#
+#    Progression.Phase3.Spawn.Silithus
+#        How many Phase Silithus creatures are active.
+#        Default: 329
+#
+#    Progression.Phase4.Spawn.Scourge
+#        How many Phase Scourge creatures are active.
+#        Default: 1259
+#
+#    Progression.Phase5.Spawn.Demon
+#        How many Phase Demon creatures are active.
+#        Default: 156
+#
+#    Progression.Contribute.Gold
+#        Gold required for one Phase Envoy contribution.
+#        Default: 2000
+#
+#    Progression.Contribute.Runecloth
+#        Runecloth required for one Phase Envoy contribution.
+#        Default: 500
+#
+#    Progression.Contribute.Kills
+#        Kill credit added by one Phase Envoy turn-in.
+#        Default: 5000
+#
+#    Progression.BossKill.Kills
+#        Kill credit added when a 40-man raid end boss is killed.
+#        Counted bosses: Ragnaros, Onyxia, Nefarian, Hakkar, C'Thun, Kel'Thuzad.
+#        A real player must be in the raid. 0 disables this credit.
+#        Default: 5000
+#
+#    Progression.BotContributeEnabled
+#        If 0, random bots do not hunt phase targets.
+#        Default: 1
+#
+#    Progression.Bot.ObjectivePercent
+#        Percent of random bots that focus the current phase objective. The rest keep normal world activity.
+#        0 also stops bots from focusing the phase objective, but BotContributeEnabled is the direct switch.
+#        Default: 85
+#
+#    Progression.AQ.QuotaMultiplierPercent
+#        Scales vanilla war effort quotas. 100 keeps vanilla numbers.
+#
+#    Progression.AQ.TransportDays
+#        Days spent transporting supplies after gathering is complete.
+#        Default: 5
+#
+#    Progression.AQ.WarHours
+#        Hours the Ahn'Qiraj war lasts after the gong is struck.
+#        Default: 10
+#
+#    Progression.AQ.AutoGongMinutes
+#        Minutes to wait in the gong phase before automatically striking the gong.
+#        0 waits until a player strikes the gong.
+#        Remaining wait is saved. Only server uptime counts; downtime does not.
+#        Default: 60
+#
+###################################################################################################################
+
+Progression.Enabled = 1
+Progression.ForcePhase = 0
+Progression.Reset = 0
+Progression.Phase1.KillGoal = 50000
+Progression.Phase2.KillGoal = 30000
+Progression.Phase3.KillGoal = 50000
+Progression.Phase4.KillGoal = 80000
+Progression.Phase5.KillGoal = 20000
+Progression.Phase1.Spawn.Blackrock = 135
+Progression.Phase1.Spawn.DarkIron = 418
+Progression.Phase2.Spawn.Dragon = 95
+Progression.Phase3.Spawn.Silithus = 329
+Progression.Phase4.Spawn.Scourge = 1259
+Progression.Phase5.Spawn.Demon = 156
+Progression.Contribute.Gold = 2000
+Progression.Contribute.Runecloth = 500
+Progression.Contribute.Kills = 5000
+Progression.BossKill.Kills = 5000
+Progression.BotContributeEnabled = 1
+Progression.Bot.ObjectivePercent = 85
+Progression.AQ.QuotaMultiplierPercent = 100
+Progression.AQ.TransportDays = 5
+Progression.AQ.WarHours = 10
+Progression.AQ.AutoGongMinutes = 60

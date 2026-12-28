@@ -137,6 +137,7 @@ enum SaveIds
     SAVE_ID_AHN_QIRAJ = 1,
     SAVE_ID_LOVE_IS_IN_THE_AIR = 2,
     SAVE_ID_SCOURGE_INVASION = 3,
+    SAVE_ID_PROGRESSION = 4,
 
     SAVE_ID_QUEL_DANAS = 20,
     SAVE_ID_EXPANSION_RELEASE = 21,
@@ -500,12 +501,16 @@ class WorldState
         void HandleWarEffortPhaseTransition(uint32 newPhase);
         void StartWarEffortEvent();
         void StopWarEffortEvent();
+        void ResetWarEffort();
         void SpawnWarEffortGos();
         void ChangeWarEffortGoSpawns(AQResources resource, int32 forcedTier = -1);
         void ChangeWarEffortPhase2Tier(uint32 remainingDays);
         void DespawnWarEffortGuids(std::set<std::pair<uint32, Team>>& guids);
         void SetSilithusBossKilled(AQSilithusBoss boss);
         AQPhase GetAqPhase() { return (AQPhase)m_aqData.m_phase; }
+        uint64 GetAqTimer() const { return m_aqData.m_timer; }
+        uint32 GetWarEffortCounter(uint32 resource) const;
+        uint32 GetWarEffortRequiredCount(uint32 resource) const;
         std::pair<AQResourceGroup, Team> GetResourceInfo(AQResources resource);
         std::pair<uint32, uint32> GetResourceCounterAndMax(AQResourceGroup group, Team team);
         std::string GetAQPrintout();

@@ -17,6 +17,7 @@
 */
 
 #include "WorldState.h"
+#include "World/ProgressionMgr.h"
 #include "Chat/ChannelMgr.h"
 #include "Globals/SharedDefines.h"
 #include "World/World.h"
@@ -171,8 +172,11 @@ void WorldState::Load()
                             if (time)
                             {
                                 TimePoint timePoint = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::from_time_t(time));
-                                m_aqData.m_timer = std::chrono::duration_cast<std::chrono::milliseconds>(timePoint - curTime).count();
+                                int64 remaining = std::chrono::duration_cast<std::chrono::milliseconds>(timePoint - curTime).count();
+                                m_aqData.m_timer = remaining > 0 ? uint64(remaining) : 0;
                             }
+                            if (m_aqData.m_phase == PHASE_4_10_HOUR_WAR && time && m_aqData.m_timer == 0)
+                                m_aqData.m_phase = PHASE_5_DONE;
                             for (uint32 i = 0; i < RESOURCE_MAX; ++i)
                                 loadStream >> m_aqData.m_WarEffortCounters[i];
                             loadStream >> m_aqData.m_phase2Tier >> m_aqData.m_killedBosses;
@@ -653,7 +657,7 @@ bool WorldState::IsConditionFulfilled(uint32 conditionId, uint32 state) const
         uint32 id = (*itr).second;
         if (id >= aqWorldStateTotalsMap.size())
             id -= 5;
-        return m_aqData.m_WarEffortCounters[id] == aqWorldStateTotalsMap[id].second;
+        return m_aqData.m_WarEffortCounters[id] >= aqWorldStateTotalsMap[id].second;
     }
 
     // Scourge Invasion
@@ -981,6 +985,51 @@ void WorldState::RespawnEmeraldDragons()
 
 // War effort section
 
+namespace
+{
+    uint32 GetWarEffortRequired(uint32 resource)
+    {
+        uint32 id = resource > RESOURCE_UNIQUE_MAX ? resource - 5 : resource;
+        uint32 vanilla = aqWorldStateTotalsMap[id].second;
+        if (!sProgressionMgr.IsEnabled())
+            return vanilla;
+        return std::max(1u, vanilla * sProgressionMgr.GetAQQuotaMultiplierPercent() / 100);
+    }
+
+    bool IsPairedWarEffortResource(uint32 resource)
+    {
+        switch (resource)
+        {
+            case AQ_COPPER_BAR_ALLY:
+            case AQ_PURPLE_LOTUS_ALLY:
+            case AQ_THICK_LEATHER_ALLY:
+            case AQ_SPOTTED_YELLOWTAIL_ALLY:
+            case AQ_RUNECLOTH_BANDAGE_ALLY:
+            case AQ_COPPER_BAR_HORDE:
+            case AQ_PURPLE_LOTUS_HORDE:
+            case AQ_THICK_LEATHER_HORDE:
+            case AQ_SPOTTED_YELLOWTAIL_HORDE:
+            case AQ_RUNECLOTH_BANDAGE_HORDE:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    uint32 GetPairedWarEffortAlly(uint32 resource)
+    {
+        switch (resource)
+        {
+            case AQ_COPPER_BAR_HORDE: return AQ_COPPER_BAR_ALLY;
+            case AQ_PURPLE_LOTUS_HORDE: return AQ_PURPLE_LOTUS_ALLY;
+            case AQ_THICK_LEATHER_HORDE: return AQ_THICK_LEATHER_ALLY;
+            case AQ_SPOTTED_YELLOWTAIL_HORDE: return AQ_SPOTTED_YELLOWTAIL_ALLY;
+            case AQ_RUNECLOTH_BANDAGE_HORDE: return AQ_RUNECLOTH_BANDAGE_ALLY;
+            default: return resource;
+        }
+    }
+}
+
 void WorldState::AddWarEffortProgress(AQResources resource, uint32 count)
 {
     std::lock_guard<std::mutex> guard(m_aqData.m_warEffortMutex);
@@ -991,25 +1040,32 @@ void WorldState::AddWarEffortProgress(AQResources resource, uint32 count)
     for (ObjectGuid& guid : m_aqData.m_warEffortWorldstatesPlayers)
         if (Player* player = sObjectMgr.GetPlayer(guid))
             player->SendUpdateWorldState(aqWorldstateMap[resource], m_aqData.m_WarEffortCounters[resource]);
-    uint32 id = uint32(resource);
-    if (id >= aqWorldStateTotalsMap.size())
-        id -= 5;
     ChangeWarEffortGoSpawns(resource);
-    if (m_aqData.m_WarEffortCounters[resource] >= aqWorldStateTotalsMap[id].second) // fulfilled this condition - check all
+
+    bool unify = sProgressionMgr.IsEnabled();
+    bool success = true;
+    for (uint32 i = 0; i < RESOURCE_MAX; ++i)
     {
-        bool success = true;
-        for (uint32 i = 0; i < RESOURCE_MAX; ++i)
+        if (unify && IsPairedWarEffortResource(i))
         {
-            uint32 id = i > RESOURCE_UNIQUE_MAX ? i - 5 : i;
-            if (m_aqData.m_WarEffortCounters[i] < aqWorldStateTotalsMap[id].second)
+            uint32 ally = GetPairedWarEffortAlly(i);
+            uint32 horde = ally + 5;
+            if (i != ally)
+                continue;
+            if (m_aqData.m_WarEffortCounters[ally] + m_aqData.m_WarEffortCounters[horde] < GetWarEffortRequired(ally) + GetWarEffortRequired(horde))
             {
                 success = false;
                 break;
             }
         }
-        if (success)
-            HandleWarEffortPhaseTransition(PHASE_2_TRANSPORTING_RESOURCES);
+        else if (m_aqData.m_WarEffortCounters[i] < GetWarEffortRequired(i))
+        {
+            success = false;
+            break;
+        }
     }
+    if (success)
+        HandleWarEffortPhaseTransition(PHASE_2_TRANSPORTING_RESOURCES);
 }
 
 void WorldState::HandleWarEffortPhaseTransition(uint32 newPhase)
@@ -1020,7 +1076,7 @@ void WorldState::HandleWarEffortPhaseTransition(uint32 newPhase)
     {
         case PHASE_2_TRANSPORTING_RESOURCES:
             m_aqData.m_phase = PHASE_2_TRANSPORTING_RESOURCES;
-            m_aqData.m_timer = 5 * DAY * IN_MILLISECONDS;
+            m_aqData.m_timer = (sProgressionMgr.IsEnabled() ? sProgressionMgr.GetAQTransportDays() : 5) * DAY * IN_MILLISECONDS;
             {
                 std::lock_guard<std::mutex> guard(m_aqData.m_warEffortMutex);
                 for (ObjectGuid& guid : m_aqData.m_warEffortWorldstatesPlayers)
@@ -1030,7 +1086,7 @@ void WorldState::HandleWarEffortPhaseTransition(uint32 newPhase)
             break;
         case PHASE_4_10_HOUR_WAR:
             m_aqData.m_phase = PHASE_4_10_HOUR_WAR;
-            m_aqData.m_timer = 10 * HOUR * IN_MILLISECONDS;
+            m_aqData.m_timer = (sProgressionMgr.IsEnabled() ? sProgressionMgr.GetAQWarHours() : 10) * HOUR * IN_MILLISECONDS;
             break;
         default: break;
     }
@@ -1057,6 +1113,31 @@ void WorldState::StartWarEffortEvent()
         case PHASE_5_DONE: sGameEventMgr.StartEvent(GAME_EVENT_AHN_QIRAJ_EFFORT_PHASE_5); break;
         default: break;
     }
+}
+
+void WorldState::ResetWarEffort()
+{
+    StopWarEffortEvent();
+    m_aqData.m_phase = PHASE_0_DISABLED;
+    m_aqData.m_timer = 0;
+    m_aqData.m_phase2Tier = 0;
+    m_aqData.m_killedBosses = 0;
+    memset(m_aqData.m_WarEffortCounters, 0, sizeof(m_aqData.m_WarEffortCounters));
+    Save(SAVE_ID_AHN_QIRAJ);
+}
+
+uint32 WorldState::GetWarEffortCounter(uint32 resource) const
+{
+    if (resource >= RESOURCE_MAX)
+        return 0;
+    return m_aqData.m_WarEffortCounters[resource];
+}
+
+uint32 WorldState::GetWarEffortRequiredCount(uint32 resource) const
+{
+    if (resource >= RESOURCE_MAX)
+        return 0;
+    return GetWarEffortRequired(resource);
 }
 
 void WorldState::StopWarEffortEvent()
@@ -1326,13 +1407,19 @@ std::pair<AQResourceGroup, Team> WorldState::GetResourceInfo(AQResources resourc
 
 std::pair<uint32, uint32> WorldState::GetResourceCounterAndMax(AQResourceGroup group, Team team)
 {
-    auto& data = teamResourcesMap[{group, team}];
     uint32 counter = 0;
     uint32 max = 0;
-    for (auto& resource : data)
+    bool unify = sProgressionMgr.IsEnabled();
+    Team teams[2] = { team, team == ALLIANCE ? HORDE : ALLIANCE };
+    uint32 teamCount = unify ? 2 : 1;
+    for (uint32 t = 0; t < teamCount; ++t)
     {
-        counter += m_aqData.m_WarEffortCounters[resource];
-        max += aqWorldStateTotalsMap[resource > RESOURCE_UNIQUE_MAX ? resource - 5 : resource].second;
+        auto& data = teamResourcesMap[{group, teams[t]}];
+        for (auto& resource : data)
+        {
+            counter += m_aqData.m_WarEffortCounters[resource];
+            max += GetWarEffortRequired(resource);
+        }
     }
     return {counter, max};
 }

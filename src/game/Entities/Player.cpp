@@ -63,6 +63,7 @@
 #include "Loot/LootMgr.h"
 #include "World/WorldStateDefines.h"
 #include "World/WorldState.h"
+#include "World/ProgressionMgr.h"
 #include "Anticheat/Anticheat.hpp"
 
 #ifdef BUILD_DEPRECATED_PLAYERBOT
@@ -2019,6 +2020,15 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
 
     MapEntry const* mEntry = sMapStore.LookupEntry(mapid);  // Validity checked in IsValidMapCoord
 
+    if (!sProgressionMgr.CanEnterMap(this, mapid))
+    {
+        if (GetTransport() && GetMapId() != mapid)
+            RepopAtGraveyard();
+        else if (GetSession())
+            GetSession()->SendAreaTriggerMessage("%s", sProgressionMgr.GetLockReason(mapid));
+        return false;
+    }
+
 #ifdef BUILD_DEPRECATED_PLAYERBOT
     // If this user has bots, tell them to stop following master
     // so they don't try to follow the master after the master teleports
@@ -2849,12 +2859,11 @@ void Player::GiveLevel(uint32 level)
 
     GetSession()->SendPacket(data);
 
-    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetMaxAttainableLevel() <= level ? 0 : sObjectMgr.GetXPForLevel(level));
-
     // update level, max level of skills
     if (GetLevel() != level)
         m_Played_time[PLAYED_TIME_LEVEL] = 0;               // Level Played Time reset
     SetLevel(level);
+    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetNextLevelXPForClient());
     UpdateSkillsForLevel();
 
     // save base values (bonuses already included in stored stats
@@ -2955,7 +2964,7 @@ void Player::InitStatsForLevel(bool reapplyMods)
     sObjectMgr.GetPlayerLevelInfo(getRace(), plClass, level, &info);
 
     SetUInt32Value(PLAYER_FIELD_MAX_LEVEL, sObjectMgr.GetMaxLevelForExpansion(GetSession()->GetExpansion()));
-    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetMaxAttainableLevel() <= level ? 0 : sObjectMgr.GetXPForLevel(level));
+    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetNextLevelXPForClient());
 
     // reset before any aura state sources (health set/aura apply)
     SetUInt32Value(UNIT_FIELD_AURASTATE, 0);
@@ -3093,10 +3102,29 @@ void Player::InitStatsForLevel(bool reapplyMods)
         pet->SynchronizeLevelWithOwner();
 }
 
+uint32 Player::GetMaxAttainableLevel() const
+{
+    uint32 maxLevel = sObjectMgr.GetMaxLevelForExpansion(GetSession()->GetExpansion());
+    if (sProgressionMgr.IsEnabled() && sProgressionMgr.GetMaxPlayerLevel() < maxLevel)
+        maxLevel = sProgressionMgr.GetMaxPlayerLevel();
+    return maxLevel;
+}
+
+uint32 Player::GetNextLevelXPForClient() const
+{
+    uint32 level = GetLevel();
+    // Keep a real next-level XP value while the server cap is below the client cap.
+    // The TBC client hides the experience bar when this value is 0, but the default
+    // UI only draws the max-level bar at level 70, which leaves an empty gap at 60.
+    if (level >= sObjectMgr.GetMaxLevelForExpansion(GetSession()->GetExpansion()))
+        return 0;
+    return sObjectMgr.GetXPForLevel(level);
+}
+
 void Player::OnExpansionChange()
 {
     SetUInt32Value(PLAYER_FIELD_MAX_LEVEL, sObjectMgr.GetMaxLevelForExpansion(GetSession()->GetExpansion()));
-    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetMaxAttainableLevel() <= GetLevel() ? 0 : sObjectMgr.GetXPForLevel(GetLevel()));
+    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, GetNextLevelXPForClient());
 }
 
 void Player::SendInitialSpells() const
@@ -21970,6 +21998,12 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
     // Gamemaster can always enter
     if (IsGameMaster())
         return AREA_LOCKSTATUS_OK;
+
+    if (!sProgressionMgr.CanEnterMap(this, at->target_mapId))
+    {
+        GetSession()->SendAreaTriggerMessage("%s", sProgressionMgr.GetLockReason(at->target_mapId));
+        return AREA_LOCKSTATUS_NOT_ALLOWED;
+    }
 
     // Level Requirements
     if (GetLevel() < at->requiredLevel && !sWorld.getConfig(CONFIG_BOOL_INSTANCE_IGNORE_LEVEL))

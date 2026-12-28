@@ -29,6 +29,11 @@
 #include "SystemConfig.h"
 #include "revision.h"
 #include "Util/Util.h"
+#include "World/ProgressionMgr.h"
+#include "Accounts/AccountMgr.h"
+
+#include <sstream>
+#include <string>
 
 bool ChatHandler::HandleHelpCommand(char* args)
 {
@@ -106,6 +111,70 @@ bool ChatHandler::HandleServerInfoCommand(char* /*args*/)
     PSendSysMessage(LANG_CONNECTED_USERS, activeClientsNum, maxActiveClientsNum, queuedClientsNum, maxQueuedClientsNum);
     PSendSysMessage(LANG_UPTIME, str.c_str());
 
+    return true;
+}
+
+bool ChatHandler::HandleProgressCommand(char* args)
+{
+    if (!*args)
+    {
+        std::string text = sProgressionMgr.BuildStatusText();
+        std::istringstream stream(text);
+        std::string line;
+        while (std::getline(stream, line))
+            SendSysMessage(line.c_str());
+        return true;
+    }
+
+    if (GetAccessLevel() < SEC_GAMEMASTER)
+    {
+        SendSysMessage("You can only view progress. GM commands: .progress phase # | kills # | reset");
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    char* cmd = strtok(args, " ");
+    char* val = strtok(nullptr, " ");
+    if (!cmd)
+        return false;
+
+    std::string command = cmd;
+    if (command == "phase")
+    {
+        if (!val)
+        {
+            PSendSysMessage("Current phase: %u", sProgressionMgr.GetPhase());
+            return true;
+        }
+        uint32 phase = uint32(atoi(val));
+        if (!sProgressionMgr.SetPhase(phase, true))
+        {
+            SendSysMessage("Phase must be between 1 and 5.");
+            SetSentErrorMessage(true);
+            return false;
+        }
+        PSendSysMessage("Progression phase set to %u.", phase);
+        return true;
+    }
+    if (command == "kills")
+    {
+        if (!val)
+        {
+            PSendSysMessage("Current kills: %u / %u", sProgressionMgr.GetKillCount(), sProgressionMgr.GetKillGoal());
+            return true;
+        }
+        sProgressionMgr.SetKillCount(uint32(atoi(val)));
+        PSendSysMessage("Progression kill count set to %u.", sProgressionMgr.GetKillCount());
+        return true;
+    }
+    if (command == "reset")
+    {
+        sProgressionMgr.ResetProgress(true);
+        SendSysMessage("Progression reset to phase 1. Kill counts and Ahn'Qiraj progress were cleared.");
+        return true;
+    }
+
+    SendSysMessage("Usage: .progress | .progress phase # | .progress kills # | .progress reset");
     return true;
 }
 

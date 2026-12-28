@@ -47,6 +47,7 @@
 #include "Movement/MoveSplineInit.h"
 #include "Entities/CreatureLinkingMgr.h"
 #include "Maps/SpawnManager.h"
+#include "World/ProgressionMgr.h"
 
 // apply implementation of the singletons
 #include "Policies/Singleton.h"
@@ -1773,6 +1774,22 @@ bool Creature::LoadFromDB(uint32 dbGuid, Map* map, uint32 newGuid, uint32 forced
     m_deathState = ALIVE;
 
     m_respawnTime  = map->GetPersistentState()->GetCreatureRespawnTime(dbGuid);
+
+    if (sProgressionMgr.IsPhaseCreature(entry))
+    {
+        if (!sProgressionMgr.IsPhaseSpawnActive(dbGuid, entry))
+        {
+            m_respawnTime = time(nullptr) + 10 * YEAR;
+            m_deathState = DEAD;
+            SetHealth(0);
+        }
+        else if (m_respawnTime > time(nullptr) + 180 * DAY)
+        {
+            m_respawnTime = 0;
+            map->GetPersistentState()->SaveCreatureRespawnTime(dbGuid, 0);
+            m_deathState = ALIVE;
+        }
+    }
 
     if (m_respawnTime > time(nullptr))                         // not ready to respawn
     {

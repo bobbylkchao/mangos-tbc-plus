@@ -64,6 +64,7 @@
 #include "Entities/CreatureLinkingMgr.h"
 #include "Weather/Weather.h"
 #include "World/WorldState.h"
+#include "World/ProgressionMgr.h"
 #include "Cinematics/CinematicMgr.h"
 #include "Maps/TransportMgr.h"
 #include "Anticheat/Anticheat.hpp"
@@ -172,6 +173,7 @@ void World::CleanupsBeforeStop()
 #ifdef ENABLE_PLAYERBOTS
     sRandomPlayerbotMgr.LogoutAllBots();
 #endif
+    sProgressionMgr.Save();
     KickAll(true);                                   // save and kick all players
     UpdateSessions(1);                               // real players unload required UpdateSessions call
     sBattleGroundMgr.DeleteAllBattleGrounds();       // unload battleground templates before different singletons destroyed
@@ -888,6 +890,8 @@ void World::LoadConfigSettings(bool reload)
 
     setConfig(CONFIG_BOOL_REGEN_ZONE_AREA_ON_STARTUP, "Spawns.ZoneArea", false);
 
+    sProgressionMgr.LoadConfig();
+
     sLog.outString();
 }
 
@@ -1524,6 +1528,10 @@ void World::SetInitialWorldSettings()
     sWorldState.Load();
     sLog.outString();
 
+    sLog.outString("Loading Progression");
+    sProgressionMgr.Load();
+    sLog.outString();
+
 #ifdef BUILD_METRICS
     // update metrics output every second
     m_timers[WUPDATE_METRICS].SetInterval(1 * IN_MILLISECONDS);
@@ -1726,6 +1734,7 @@ void World::Update(uint32 diff)
     sBattleGroundMgr.Update(diff);
     sOutdoorPvPMgr.Update(diff);
     sWorldState.Update(diff);
+    sProgressionMgr.Update(diff);
 #ifdef BUILD_METRICS
     auto postSingletonTime = std::chrono::time_point_cast<std::chrono::milliseconds>(Clock::now());
 #endif

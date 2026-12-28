@@ -999,7 +999,8 @@ class Player : public Unit
         void GiveLevel(uint32 level);
 
         void InitStatsForLevel(bool reapplyMods = false);
-        uint32 GetMaxAttainableLevel() const { return GetUInt32Value(PLAYER_FIELD_MAX_LEVEL); }
+        uint32 GetMaxAttainableLevel() const;
+        uint32 GetNextLevelXPForClient() const;
         void OnExpansionChange();
 
         // Played Time Stuff
