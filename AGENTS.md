@@ -11,7 +11,7 @@ Custom work lives in two git trees:
 - Parent repo: core, SQL, scripts, README. `.gitignore` excludes `src/modules/`.
 - Nested repo: `src/modules/PlayerBots` (PlayerBots). Commit PlayerBots changes there, not in the parent.
 - Push the parent repo only to `origin` (`https://github.com/bobbylkchao/mangos-tbc-plus`). Never push to `upstream` or any `github.com/cmangos` repository.
-- PlayerBots `origin` currently points at `https://github.com/cmangos/playerbots`. Never push that nested repo to cmangos.
+- PlayerBots fork: `origin` is `https://github.com/bobbylkchao/playerbots`. `upstream` is `https://github.com/cmangos/playerbots` and must never be pushed.
 
 Untracked `tbc-db/` is a local DB dump. Do not commit it.
 
