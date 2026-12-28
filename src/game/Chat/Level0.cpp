@@ -149,7 +149,7 @@ bool ChatHandler::HandleProgressCommand(char* args)
         uint32 phase = uint32(atoi(val));
         if (!sProgressionMgr.SetPhase(phase, true))
         {
-            SendSysMessage("Phase must be between 1 and 5.");
+            SendSysMessage("Phase must be between 1 and 8.");
             SetSentErrorMessage(true);
             return false;
         }

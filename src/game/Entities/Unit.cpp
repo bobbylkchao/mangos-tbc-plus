@@ -1483,8 +1483,7 @@ void Unit::JustKilledCreature(Unit* killer, Creature* victim, Player* responsibl
         if (BattleGround* bg = responsiblePlayer->GetBattleGround())
             bg->HandleKillUnit(victim, responsiblePlayer);
 
-    if (responsiblePlayer)
-        sProgressionMgr.OnCreatureKill(responsiblePlayer, victim);
+    sProgressionMgr.OnCreatureKill(responsiblePlayer, victim);
 
     // Notify the outdoor pvp script
     if (OutdoorPvP* outdoorPvP = sOutdoorPvPMgr.GetScript(responsiblePlayer ? responsiblePlayer->GetCachedZoneId() : victim->GetZoneId()))

@@ -35,6 +35,7 @@
 #include "Maps/MapManager.h"
 #include "Maps/MapPersistentStateMgr.h"
 #include "Maps/InstanceData.h"
+#include "Maps/GridMap.h"
 #include "Grids/GridNotifiers.h"
 #include "Grids/GridNotifiersImpl.h"
 #include "Grids/CellImpl.h"
@@ -2026,6 +2027,14 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
             RepopAtGraveyard();
         else if (GetSession())
             GetSession()->SendAreaTriggerMessage("%s", sProgressionMgr.GetLockReason(mapid));
+        return false;
+    }
+
+    uint32 destZone = sTerrainMgr.GetZoneId(mapid, x, y, z);
+    if (!sProgressionMgr.CanEnterZone(this, destZone))
+    {
+        if (GetSession())
+            GetSession()->SendAreaTriggerMessage("%s", sProgressionMgr.GetZoneLockReason(destZone));
         return false;
     }
 
@@ -7247,6 +7256,14 @@ void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
 
     m_zoneUpdateId    = newZone;
     m_zoneUpdateTimer = ZONE_UPDATE_INTERVAL;
+
+    if (!sProgressionMgr.CanEnterZone(this, newZone) && !IsBeingTeleported())
+    {
+        if (GetSession())
+            GetSession()->SendAreaTriggerMessage("%s", sProgressionMgr.GetZoneLockReason(newZone));
+        TeleportTo(530, -1936.83f, 5332.03f, -12.34f, GetOrientation());
+        return;
+    }
 
     // zone changed, so area changed as well, update it
     UpdateArea(newArea);

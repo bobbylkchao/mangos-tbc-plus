@@ -990,10 +990,7 @@ namespace
     uint32 GetWarEffortRequired(uint32 resource)
     {
         uint32 id = resource > RESOURCE_UNIQUE_MAX ? resource - 5 : resource;
-        uint32 vanilla = aqWorldStateTotalsMap[id].second;
-        if (!sProgressionMgr.IsEnabled())
-            return vanilla;
-        return std::max(1u, vanilla * sProgressionMgr.GetAQQuotaMultiplierPercent() / 100);
+        return aqWorldStateTotalsMap[id].second;
     }
 
     bool IsPairedWarEffortResource(uint32 resource)
@@ -1076,7 +1073,7 @@ void WorldState::HandleWarEffortPhaseTransition(uint32 newPhase)
     {
         case PHASE_2_TRANSPORTING_RESOURCES:
             m_aqData.m_phase = PHASE_2_TRANSPORTING_RESOURCES;
-            m_aqData.m_timer = (sProgressionMgr.IsEnabled() ? sProgressionMgr.GetAQTransportDays() : 5) * DAY * IN_MILLISECONDS;
+            m_aqData.m_timer = 5 * DAY * IN_MILLISECONDS;
             {
                 std::lock_guard<std::mutex> guard(m_aqData.m_warEffortMutex);
                 for (ObjectGuid& guid : m_aqData.m_warEffortWorldstatesPlayers)

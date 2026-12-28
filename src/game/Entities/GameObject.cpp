@@ -17,6 +17,7 @@
  */
 
 #include "Entities/GameObject.h"
+#include "Entities/Player.h"
 #include "Quests/QuestDef.h"
 #include "Globals/ObjectMgr.h"
 #include "Pools/PoolManager.h"
@@ -1900,7 +1901,16 @@ void GameObject::Use(Unit* user, SpellEntry const* spellInfo)
                 player->CastSpell(player, GetSpellId(), TRIGGERED_CHANNEL_ONLY);
 
             // full amount unique participants including original summoner, need more
-            if (GetUniqueUseCount() < info->summoningRitual.reqParticipants)
+            uint32 reqParticipants = info->summoningRitual.reqParticipants;
+#ifdef ENABLE_PLAYERBOTS
+            if (owner && owner->GetTypeId() == TYPEID_PLAYER)
+            {
+                Player* ownerPlayer = static_cast<Player*>(owner);
+                if (!ownerPlayer->isRealPlayer() && ownerPlayer->getClass() == CLASS_WARLOCK && GetEntry() == 36727 && reqParticipants > 2)
+                    reqParticipants = 2;
+            }
+#endif
+            if (GetUniqueUseCount() < reqParticipants)
                 return;
 
             if (info->summoningRitualCustom.delay)

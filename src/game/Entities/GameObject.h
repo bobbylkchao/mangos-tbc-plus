@@ -886,7 +886,9 @@ class GameObject : public WorldObject
         }
 
         void SetActionTarget(ObjectGuid guid) { m_actionTarget = guid; };
+        ObjectGuid const& GetActionTarget() const { return m_actionTarget; }
         void AddUniqueUse(Player* player);
+        bool HasUniqueUser(ObjectGuid guid) const { return m_UniqueUsers.find(guid) != m_UniqueUsers.end(); }
         void AddUse() { ++m_useTimes; }
         bool IsInUse() const { return m_isInUse; }
         void SetInUse(bool use);

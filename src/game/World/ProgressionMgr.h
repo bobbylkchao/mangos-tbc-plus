@@ -26,8 +26,11 @@ enum ProgressionPhase
     PROGRESSION_PHASE_2 = 2, // BWL + Zul'Gurub
     PROGRESSION_PHASE_3 = 3, // Ahn'Qiraj war effort
     PROGRESSION_PHASE_4 = 4, // Naxxramas
-    PROGRESSION_PHASE_5 = 5, // Level 70, Outland
-    PROGRESSION_PHASE_MAX = 5
+    PROGRESSION_PHASE_5 = 5, // Level 70, Outland, Karazhan, Gruul, Magtheridon
+    PROGRESSION_PHASE_6 = 6, // Serpentshrine Cavern, Tempest Keep
+    PROGRESSION_PHASE_7 = 7, // Hyjal, Black Temple, Zul'Aman
+    PROGRESSION_PHASE_8 = 8, // Quel'Danas, Magisters' Terrace, Sunwell Plateau
+    PROGRESSION_PHASE_MAX = 8
 };
 
 enum ProgressionBotRole
@@ -62,7 +65,10 @@ class ProgressionMgr
         bool EnterNextPhase();
 
         bool CanEnterMap(Player* player, uint32 mapId) const;
+        bool CanEnterZone(Player* player, uint32 zoneId) const;
         char const* GetLockReason(uint32 mapId) const;
+        char const* GetZoneLockReason(uint32 zoneId) const;
+        bool IsTbcContentMap(uint32 mapId) const;
 
         void OnCreatureKill(Player* killer, Creature* victim);
         bool AddContribution(Player* player, uint32 amount);
@@ -81,9 +87,8 @@ class ProgressionMgr
         uint32 GetContributeGold() const { return m_contributeGold; }
         uint32 GetContributeRunecloth() const { return m_contributeRunecloth; }
         uint32 GetContributeKills() const { return m_contributeKills; }
-        uint32 GetBossKillKills() const { return m_bossKillKills; }
-        uint32 GetAQQuotaMultiplierPercent() const { return m_aqQuotaMultiplierPercent; }
-        uint32 GetAQTransportDays() const { return m_aqTransportDays; }
+        uint32 GetBossKillRaid() const { return m_bossKillRaid; }
+        uint32 GetBossKillDungeon() const { return m_bossKillDungeon; }
         uint32 GetAQWarHours() const { return m_aqWarHours; }
         uint32 GetAQAutoGongMinutes() const { return m_aqAutoGongMinutes; }
 
@@ -91,6 +96,8 @@ class ProgressionMgr
         bool IsObjectiveBot(Player* bot) const;
         bool GetObjectiveTeleport(Player* bot, uint32& mapId, float& x, float& y, float& z) const;
         bool IsKillObjective(Creature* victim) const;
+        bool IsAhnQirajWarActive() const;
+        bool IsAhnQirajWarTarget(Creature* creature) const;
         bool IsPhaseCreature(uint32 entry) const;
         bool IsPhaseCreatureActive(uint32 entry) const;
         bool IsPhaseSpawnActive(uint32 guid, uint32 entry) const;
@@ -108,8 +115,8 @@ class ProgressionMgr
         void OnPhaseProgressChanged();
         void LoadPhaseSpawnGuids();
         uint32 GetPhaseSpawnCount(uint32 entry) const;
-        bool IsRaidEndBoss(uint32 entry) const;
-        bool HasRealPlayerCredit(Player* killer) const;
+        uint32 GetBossKillCredit(Creature* victim) const;
+        Player* GetBossCreditPlayer(Player* killer, Creature* victim) const;
 
         bool m_enabled;
         bool m_resetOnLoad;
@@ -127,15 +134,17 @@ class ProgressionMgr
         uint32 m_killGoalPhase3;
         uint32 m_killGoalPhase4;
         uint32 m_killGoalPhase5;
+        uint32 m_killGoalPhase6;
+        uint32 m_killGoalPhase7;
+        uint32 m_killGoalPhase8;
 
         bool m_botContributeEnabled;
         uint32 m_botObjectivePercent;
         uint32 m_contributeGold;
         uint32 m_contributeRunecloth;
         uint32 m_contributeKills;
-        uint32 m_bossKillKills;
-        uint32 m_aqQuotaMultiplierPercent;
-        uint32 m_aqTransportDays;
+        uint32 m_bossKillRaid;
+        uint32 m_bossKillDungeon;
         uint32 m_aqWarHours;
         uint32 m_aqAutoGongMinutes;
 
@@ -145,6 +154,10 @@ class ProgressionMgr
         uint32 m_spawnSilithus;
         uint32 m_spawnScourge;
         uint32 m_spawnDemon;
+        uint32 m_spawnOutland;
+        uint32 m_spawnCoilfang;
+        uint32 m_spawnShadowmoon;
+        uint32 m_spawnSunwell;
         std::map<uint32, std::vector<uint32> > m_phaseSpawnGuids;
 };
 

@@ -36,8 +36,13 @@ namespace
     uint32 const PHASE_CREATURE_SCOURGE = 910013;
     uint32 const PHASE_CREATURE_DEMON = 910014;
     uint32 const PHASE_CREATURE_SILITHUS = 910015;
+    uint32 const PHASE_CREATURE_OUTLAND = 910016;
+    uint32 const PHASE_CREATURE_COILFANG = 910017;
+    uint32 const PHASE_CREATURE_SHADOWMOON = 910018;
+    uint32 const PHASE_CREATURE_SUNWELL = 910019;
     uint32 const PHASE_CREATURE_GUID_MIN = 5900001;
-    uint32 const PHASE_CREATURE_GUID_MAX = 5902392;
+    uint32 const PHASE_CREATURE_GUID_MAX = 5919999;
+    uint32 const ZONE_ISLE_OF_QUELDANAS = 4080;
 
     bool IsOutlandMap(uint32 mapId)
     {
@@ -45,6 +50,12 @@ namespace
             return true;
         MapEntry const* entry = sMapStore.LookupEntry(mapId);
         return entry && entry->Expansion() == 1 && mapId != 530;
+    }
+
+    bool IsTbcDungeonOrRaid(uint32 mapId)
+    {
+        MapEntry const* entry = sMapStore.LookupEntry(mapId);
+        return entry && entry->Expansion() == 1 && entry->IsDungeon() && !entry->IsBattleGroundOrArena();
     }
 
     bool NameContainsBlackDragonflight(char const* name)
@@ -93,9 +104,10 @@ ProgressionMgr::ProgressionMgr()
     : m_enabled(false), m_resetOnLoad(false), m_forcePhase(0), m_phase(PROGRESSION_PHASE_1),
       m_killCount(0), m_phaseStartTime(0), m_saveTimer(0), m_announceTimer(0),
       m_aqGongRemainingMs(0), m_aqGatesAnnounced(false), m_killGoalPhase1(50000), m_killGoalPhase2(30000), m_killGoalPhase3(50000), m_killGoalPhase4(80000),
-      m_killGoalPhase5(20000), m_botContributeEnabled(true), m_botObjectivePercent(85), m_contributeGold(2000), m_contributeRunecloth(500), m_contributeKills(5000), m_bossKillKills(5000), m_aqQuotaMultiplierPercent(100),
-      m_aqTransportDays(5), m_aqWarHours(10), m_aqAutoGongMinutes(60),
-      m_spawnBlackrock(135), m_spawnDarkIron(418), m_spawnDragon(95), m_spawnSilithus(329), m_spawnScourge(1259), m_spawnDemon(156)
+      m_killGoalPhase5(20000), m_killGoalPhase6(30000), m_killGoalPhase7(30000), m_killGoalPhase8(30000), m_botContributeEnabled(true), m_botObjectivePercent(85), m_contributeGold(2000), m_contributeRunecloth(500), m_contributeKills(5000), m_bossKillRaid(5000), m_bossKillDungeon(1000),
+      m_aqWarHours(10), m_aqAutoGongMinutes(60),
+      m_spawnBlackrock(135), m_spawnDarkIron(418), m_spawnDragon(95), m_spawnSilithus(329), m_spawnScourge(1259), m_spawnDemon(156),
+      m_spawnOutland(174), m_spawnCoilfang(305), m_spawnShadowmoon(183), m_spawnSunwell(120)
 {
 }
 
@@ -109,14 +121,16 @@ void ProgressionMgr::LoadConfig()
     m_killGoalPhase3 = std::max(1, sConfig.GetIntDefault("Progression.Phase3.KillGoal", 50000));
     m_killGoalPhase4 = std::max(1, sConfig.GetIntDefault("Progression.Phase4.KillGoal", 80000));
     m_killGoalPhase5 = std::max(1, sConfig.GetIntDefault("Progression.Phase5.KillGoal", 20000));
+    m_killGoalPhase6 = std::max(1, sConfig.GetIntDefault("Progression.Phase6.KillGoal", 30000));
+    m_killGoalPhase7 = std::max(1, sConfig.GetIntDefault("Progression.Phase7.KillGoal", 30000));
+    m_killGoalPhase8 = std::max(1, sConfig.GetIntDefault("Progression.Phase8.KillGoal", 30000));
     m_botContributeEnabled = sConfig.GetBoolDefault("Progression.BotContributeEnabled", true);
     m_botObjectivePercent = std::min(100, std::max(0, sConfig.GetIntDefault("Progression.Bot.ObjectivePercent", 85)));
     m_contributeGold = std::max(1, sConfig.GetIntDefault("Progression.Contribute.Gold", 2000));
     m_contributeRunecloth = std::max(1, sConfig.GetIntDefault("Progression.Contribute.Runecloth", 500));
-    m_contributeKills = std::max(0, sConfig.GetIntDefault("Progression.Contribute.Kills", 5000));
-    m_bossKillKills = std::max(0, sConfig.GetIntDefault("Progression.BossKill.Kills", 5000));
-    m_aqQuotaMultiplierPercent = std::max(1, sConfig.GetIntDefault("Progression.AQ.QuotaMultiplierPercent", 100));
-    m_aqTransportDays = std::max(0, sConfig.GetIntDefault("Progression.AQ.TransportDays", 5));
+    m_contributeKills = std::max(0, sConfig.GetIntDefault("Progression.Contribute.CorrespondingKills", 5000));
+    m_bossKillRaid = std::max(0, sConfig.GetIntDefault("Progression.BossKill.Raid", 5000));
+    m_bossKillDungeon = std::max(0, sConfig.GetIntDefault("Progression.BossKill.Dungeon", 1000));
     m_aqWarHours = std::max(1, sConfig.GetIntDefault("Progression.AQ.WarHours", 10));
     m_aqAutoGongMinutes = std::max(0, sConfig.GetIntDefault("Progression.AQ.AutoGongMinutes", 60));
     m_spawnBlackrock = std::max(0, sConfig.GetIntDefault("Progression.Phase1.Spawn.Blackrock", 135));
@@ -125,6 +139,10 @@ void ProgressionMgr::LoadConfig()
     m_spawnSilithus = std::max(0, sConfig.GetIntDefault("Progression.Phase3.Spawn.Silithus", 329));
     m_spawnScourge = std::max(0, sConfig.GetIntDefault("Progression.Phase4.Spawn.Scourge", 1259));
     m_spawnDemon = std::max(0, sConfig.GetIntDefault("Progression.Phase5.Spawn.Demon", 156));
+    m_spawnOutland = std::max(0, sConfig.GetIntDefault("Progression.Phase5.Spawn.Outland", 174));
+    m_spawnCoilfang = std::max(0, sConfig.GetIntDefault("Progression.Phase6.Spawn.Coilfang", 305));
+    m_spawnShadowmoon = std::max(0, sConfig.GetIntDefault("Progression.Phase7.Spawn.Shadowmoon", 183));
+    m_spawnSunwell = std::max(0, sConfig.GetIntDefault("Progression.Phase8.Spawn.Sunwell", 120));
 
     if (m_forcePhase >= PROGRESSION_PHASE_1 && m_forcePhase <= PROGRESSION_PHASE_MAX)
         m_phase = m_forcePhase;
@@ -333,6 +351,9 @@ uint32 ProgressionMgr::GetPhaseKillGoal(uint32 phase) const
         case PROGRESSION_PHASE_3: return m_killGoalPhase3;
         case PROGRESSION_PHASE_4: return m_killGoalPhase4;
         case PROGRESSION_PHASE_5: return m_killGoalPhase5;
+        case PROGRESSION_PHASE_6: return m_killGoalPhase6;
+        case PROGRESSION_PHASE_7: return m_killGoalPhase7;
+        case PROGRESSION_PHASE_8: return m_killGoalPhase8;
         default: return 0;
     }
 }
@@ -346,6 +367,9 @@ char const* ProgressionMgr::GetPhaseName(uint32 phase) const
         case PROGRESSION_PHASE_3: return "Phase 3: Ahn'Qiraj War Effort";
         case PROGRESSION_PHASE_4: return "Phase 4: Scourge Invasion";
         case PROGRESSION_PHASE_5: return "Phase 5: The Dark Portal";
+        case PROGRESSION_PHASE_6: return "Phase 6: Serpent and Tempest";
+        case PROGRESSION_PHASE_7: return "Phase 7: Black Temple";
+        case PROGRESSION_PHASE_8: return "Phase 8: Sunwell Plateau";
         default: return "Unknown";
     }
 }
@@ -358,7 +382,10 @@ char const* ProgressionMgr::GetPhaseGoalText(uint32 phase) const
         case PROGRESSION_PHASE_2: return "Kill Phase Dragon";
         case PROGRESSION_PHASE_3: return "Kill Phase Silithus in Silithus, or contribute at a Phase Envoy. Then the gong and the 10-hour war";
         case PROGRESSION_PHASE_4: return "Kill Phase Scourge in the Plaguelands";
-        case PROGRESSION_PHASE_5: return "Kill Phase Demon in the Blasted Lands";
+        case PROGRESSION_PHASE_5: return "Kill Phase Outland in Hellfire Peninsula, Zangarmarsh, and Terokkar Forest, or contribute at a Phase Envoy";
+        case PROGRESSION_PHASE_6: return "Kill Phase Coilfang in Zangarmarsh, Netherstorm, and Shadowmoon Valley, or contribute at a Phase Envoy";
+        case PROGRESSION_PHASE_7: return "Kill Phase Shadowmoon in Shadowmoon Valley and Blade's Edge Mountains, or contribute at a Phase Envoy";
+        case PROGRESSION_PHASE_8: return "Kill Phase Sunwell on the Isle of Quel'Danas, or contribute at a Phase Envoy";
         default: return "";
     }
 }
@@ -383,14 +410,55 @@ bool ProgressionMgr::CanEnterMap(Player* player, uint32 mapId) const
             return AreAhnQirajGatesOpen();
         case 533: // Naxxramas
             return m_phase >= PROGRESSION_PHASE_4;
+        case 532: // Karazhan
+        case 544: // Magtheridon's Lair
+        case 565: // Gruul's Lair
+            return m_phase >= PROGRESSION_PHASE_5;
+        case 548: // Serpentshrine Cavern
+        case 550: // Tempest Keep
+            return m_phase >= PROGRESSION_PHASE_6;
+        case 534: // Hyjal Summit
+        case 564: // Black Temple
+        case 568: // Zul'Aman
+            return m_phase >= PROGRESSION_PHASE_7;
+        case 580: // Sunwell Plateau
+        case 585: // Magisters' Terrace
+            return m_phase >= PROGRESSION_PHASE_8;
         default:
+            if (IsTbcDungeonOrRaid(mapId))
+                return m_phase >= PROGRESSION_PHASE_5;
             return true;
     }
 }
 
+bool ProgressionMgr::IsTbcContentMap(uint32 mapId) const
+{
+    if (mapId == 530)
+        return true;
+    return IsTbcDungeonOrRaid(mapId);
+}
+
+bool ProgressionMgr::CanEnterZone(Player* player, uint32 zoneId) const
+{
+    if (!m_enabled)
+        return true;
+    if (player && player->IsGameMaster())
+        return true;
+    if (zoneId == ZONE_ISLE_OF_QUELDANAS)
+        return m_phase >= PROGRESSION_PHASE_8;
+    return true;
+}
+
+char const* ProgressionMgr::GetZoneLockReason(uint32 zoneId) const
+{
+    if (zoneId == ZONE_ISLE_OF_QUELDANAS)
+        return "The Isle of Quel'Danas is still sealed.";
+    return "This place is not yet open.";
+}
+
 char const* ProgressionMgr::GetLockReason(uint32 mapId) const
 {
-    if (IsOutlandMap(mapId))
+    if (IsOutlandMap(mapId) && m_phase < PROGRESSION_PHASE_5)
         return "Outland is sealed until the Dark Portal opens.";
     switch (mapId)
     {
@@ -399,7 +467,20 @@ char const* ProgressionMgr::GetLockReason(uint32 mapId) const
         case 509:
         case 531: return "The gates of Ahn'Qiraj are still closed.";
         case 533: return "Naxxramas is still sealed.";
-        default: return "This place is not yet open.";
+        case 532: return "Karazhan is still sealed.";
+        case 544: return "Magtheridon's Lair is still sealed.";
+        case 565: return "Gruul's Lair is still sealed.";
+        case 548: return "Serpentshrine Cavern is still sealed.";
+        case 550: return "Tempest Keep is still sealed.";
+        case 534: return "The Battle for Mount Hyjal is still sealed.";
+        case 564: return "Black Temple is still sealed.";
+        case 568: return "Zul'Aman is still sealed.";
+        case 580: return "Sunwell Plateau is still sealed.";
+        case 585: return "Magisters' Terrace is still sealed.";
+        default:
+            if (IsTbcDungeonOrRaid(mapId))
+                return "This dungeon is not yet open.";
+            return "This place is not yet open.";
     }
 }
 
@@ -407,7 +488,9 @@ bool ProgressionMgr::IsPhaseCreature(uint32 entry) const
 {
     return entry == PHASE_CREATURE_BLACKROCK || entry == PHASE_CREATURE_DARK_IRON ||
            entry == PHASE_CREATURE_DRAGON || entry == PHASE_CREATURE_SCOURGE ||
-           entry == PHASE_CREATURE_DEMON || entry == PHASE_CREATURE_SILITHUS;
+           entry == PHASE_CREATURE_DEMON || entry == PHASE_CREATURE_SILITHUS ||
+           entry == PHASE_CREATURE_OUTLAND || entry == PHASE_CREATURE_COILFANG ||
+           entry == PHASE_CREATURE_SHADOWMOON || entry == PHASE_CREATURE_SUNWELL;
 }
 
 bool ProgressionMgr::IsPhaseCreatureActive(uint32 entry) const
@@ -429,7 +512,15 @@ bool ProgressionMgr::IsPhaseCreatureActive(uint32 entry) const
         case PHASE_CREATURE_SCOURGE:
             return m_phase == PROGRESSION_PHASE_4;
         case PHASE_CREATURE_DEMON:
+            return false;
+        case PHASE_CREATURE_OUTLAND:
             return m_phase == PROGRESSION_PHASE_5;
+        case PHASE_CREATURE_COILFANG:
+            return m_phase == PROGRESSION_PHASE_6;
+        case PHASE_CREATURE_SHADOWMOON:
+            return m_phase == PROGRESSION_PHASE_7;
+        case PHASE_CREATURE_SUNWELL:
+            return m_phase == PROGRESSION_PHASE_8;
         default:
             return false;
     }
@@ -442,6 +533,23 @@ bool ProgressionMgr::IsKillObjective(Creature* victim) const
     return IsPhaseSpawnActive(victim->GetDbGuid() ? victim->GetDbGuid() : victim->GetGUIDLow(), victim->GetEntry());
 }
 
+bool ProgressionMgr::IsAhnQirajWarActive() const
+{
+    return m_enabled && m_phase == PROGRESSION_PHASE_3 && sWorldState.GetAqPhase() == PHASE_4_10_HOUR_WAR;
+}
+
+bool ProgressionMgr::IsAhnQirajWarTarget(Creature* creature) const
+{
+    if (!IsAhnQirajWarActive() || !creature || creature->GetMapId() != 1)
+        return false;
+
+    float const gateX = -8133.3f;
+    float const gateY = 1525.1f;
+    float const dx = creature->GetPositionX() - gateX;
+    float const dy = creature->GetPositionY() - gateY;
+    return dx * dx + dy * dy <= 350.0f * 350.0f;
+}
+
 uint32 ProgressionMgr::GetPhaseSpawnCount(uint32 entry) const
 {
     switch (entry)
@@ -452,6 +560,10 @@ uint32 ProgressionMgr::GetPhaseSpawnCount(uint32 entry) const
         case PHASE_CREATURE_SILITHUS: return m_spawnSilithus;
         case PHASE_CREATURE_SCOURGE: return m_spawnScourge;
         case PHASE_CREATURE_DEMON: return m_spawnDemon;
+        case PHASE_CREATURE_OUTLAND: return m_spawnOutland;
+        case PHASE_CREATURE_COILFANG: return m_spawnCoilfang;
+        case PHASE_CREATURE_SHADOWMOON: return m_spawnShadowmoon;
+        case PHASE_CREATURE_SUNWELL: return m_spawnSunwell;
         default: return 0;
     }
 }
@@ -459,7 +571,7 @@ uint32 ProgressionMgr::GetPhaseSpawnCount(uint32 entry) const
 void ProgressionMgr::LoadPhaseSpawnGuids()
 {
     m_phaseSpawnGuids.clear();
-    std::unique_ptr<QueryResult> result(WorldDatabase.Query("SELECT guid, id FROM creature WHERE id BETWEEN 910010 AND 910015 ORDER BY id, guid"));
+    std::unique_ptr<QueryResult> result(WorldDatabase.Query("SELECT guid, id FROM creature WHERE id BETWEEN 910010 AND 910019 ORDER BY id, guid"));
     if (!result)
         return;
 
@@ -560,61 +672,79 @@ void ProgressionMgr::StartAhnQirajGongIfNeeded()
     Announce("|cffffcc00[Progression]|r Ahn'Qiraj progress is complete. The Scarab Gong may now be struck.");
 }
 
-bool ProgressionMgr::IsRaidEndBoss(uint32 entry) const
+uint32 ProgressionMgr::GetBossKillCredit(Creature* victim) const
 {
-    switch (entry)
-    {
-        case 11502: // Ragnaros
-        case 10184: // Onyxia
-        case 11583: // Nefarian
-        case 14834: // Hakkar
-        case 15727: // C'Thun
-        case 15990: // Kel'Thuzad
-            return true;
-        default:
-            return false;
-    }
+    if (!victim || !victim->GetMap() || !victim->GetMap()->IsDungeon())
+        return 0;
+    if (!sObjectMgr.IsEncounter(victim->GetEntry(), victim->GetMapId()))
+        return 0;
+
+    uint32 maxPlayers = victim->GetMap()->GetMaxPlayers();
+    if (maxPlayers == 40)
+        return m_bossKillRaid;
+    if (maxPlayers > 0)
+        return m_bossKillDungeon;
+    return 0;
 }
 
-bool ProgressionMgr::HasRealPlayerCredit(Player* killer) const
+Player* ProgressionMgr::GetBossCreditPlayer(Player* killer, Creature* victim) const
 {
-    if (!killer)
-        return false;
-    if (killer->isRealPlayer())
-        return true;
+    if (killer && killer->isRealPlayer())
+        return killer;
 
-    Group* group = killer->GetGroup();
-    if (!group)
-        return false;
+    if (!victim)
+        return nullptr;
 
-    for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
+    if (Player* recipient = victim->GetOriginalLootRecipient())
+        if (recipient->isRealPlayer())
+            return recipient;
+
+    if (Group* group = victim->GetGroupLootRecipient())
     {
-        Player* member = itr->getSource();
-        if (member && member->isRealPlayer() && member->GetMapId() == killer->GetMapId())
-            return true;
+        for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+        {
+            Player* member = itr->getSource();
+            if (member && member->isRealPlayer())
+                return member;
+        }
     }
-    return false;
+
+    if (killer)
+    {
+        if (Group* group = killer->GetGroup())
+        {
+            for (GroupReference* itr = group->GetFirstMember(); itr != nullptr; itr = itr->next())
+            {
+                Player* member = itr->getSource();
+                if (member && member->isRealPlayer())
+                    return member;
+            }
+        }
+    }
+
+    return nullptr;
 }
 
 void ProgressionMgr::OnCreatureKill(Player* killer, Creature* victim)
 {
-    if (!m_enabled || !killer || !victim)
+    if (!m_enabled || !victim)
         return;
 
-    if (IsRaidEndBoss(victim->GetEntry()))
+    if (uint32 bossCredit = GetBossKillCredit(victim))
     {
-        if (!m_bossKillKills || !HasRealPlayerCredit(killer))
+        Player* credited = GetBossCreditPlayer(killer, victim);
+        if (!credited)
             return;
-        if (!AddContribution(killer, m_bossKillKills))
+        if (!AddContribution(credited, bossCredit))
             return;
 
         std::ostringstream msg;
-        msg << "|cffffcc00[Progression]|r " << victim->GetName() << " has been slain. Progress: " << m_killCount << " / " << GetKillGoal() << ".";
+        msg << "|cffffcc00[Progression]|r " << victim->GetName() << " has been slain. Contribution: " << bossCredit << ". Current progress: " << m_killCount << " / " << GetKillGoal() << ".";
         Announce(msg.str());
         return;
     }
 
-    if (!IsKillObjective(victim))
+    if (!killer || !IsKillObjective(victim))
         return;
 
     ++m_killCount;
@@ -627,7 +757,7 @@ bool ProgressionMgr::AddContribution(Player* player, uint32 amount)
 {
     if (!m_enabled || !player || !amount)
         return false;
-    if (m_phase < PROGRESSION_PHASE_1 || m_phase > PROGRESSION_PHASE_5)
+    if (m_phase < PROGRESSION_PHASE_1 || m_phase > PROGRESSION_PHASE_MAX)
         return false;
 
     uint32 goal = GetKillGoal();
@@ -803,7 +933,13 @@ std::string ProgressionMgr::BuildStatusText() const
     if (m_phase >= PROGRESSION_PHASE_4)
         out << ", Naxxramas";
     if (m_phase >= PROGRESSION_PHASE_5)
-        out << ", Outland, level 70";
+        out << ", Outland, level 70, Karazhan, Gruul's Lair, Magtheridon's Lair";
+    if (m_phase >= PROGRESSION_PHASE_6)
+        out << ", Serpentshrine Cavern, Tempest Keep";
+    if (m_phase >= PROGRESSION_PHASE_7)
+        out << ", Hyjal Summit, Black Temple, Zul'Aman";
+    if (m_phase >= PROGRESSION_PHASE_8)
+        out << ", Isle of Quel'Danas, Magisters' Terrace, Sunwell Plateau";
     out << "\n";
 
     out << "Still locked:";
@@ -826,6 +962,21 @@ std::string ProgressionMgr::BuildStatusText() const
     if (m_phase < PROGRESSION_PHASE_5)
     {
         out << (anyLocked ? "," : "") << " Outland, level 70";
+        anyLocked = true;
+    }
+    if (m_phase < PROGRESSION_PHASE_6)
+    {
+        out << (anyLocked ? "," : "") << " Serpentshrine Cavern, Tempest Keep";
+        anyLocked = true;
+    }
+    if (m_phase < PROGRESSION_PHASE_7)
+    {
+        out << (anyLocked ? "," : "") << " Hyjal Summit, Black Temple, Zul'Aman";
+        anyLocked = true;
+    }
+    if (m_phase < PROGRESSION_PHASE_8)
+    {
+        out << (anyLocked ? "," : "") << " Isle of Quel'Danas, Magisters' Terrace, Sunwell Plateau";
         anyLocked = true;
     }
     if (!anyLocked)
@@ -893,21 +1044,49 @@ bool ProgressionMgr::GetObjectiveTeleport(Player* bot, uint32& mapId, float& x, 
         {1, -7300.0f, 1100.0f, 10.0f},
         {1, -6900.0f, 850.0f, 5.0f}
     };
-    static Spot const phase5[] = {
-        {0, -11850.0f, -3200.0f, -15.0f},
-        {0, -11100.0f, -3000.0f, 10.0f},
-        {0, -10800.0f, -2800.0f, 20.0f}
+    static Spot const aqWar[] = {
+        {1, -8085.0f, 1500.0f, 3.0f},
+        {1, -8100.0f, 1490.0f, 3.0f},
+        {1, -8075.0f, 1512.0f, 3.0f},
+        {1, -8095.0f, 1535.0f, 4.0f}
     };
-
+    static Spot const phase5[] = {
+        {530, -2848.2f, 3483.1f, -35.6f}, // Hellfire Peninsula
+        {530, 1483.3f, 8607.9f, -21.2f},  // Zangarmarsh
+        {530, 1623.2f, 6973.5f, 159.5f}   // Terokkar Forest
+    };
+    static Spot const phase6[] = {
+        {530, 1483.3f, 8607.9f, -21.2f},  // Zangarmarsh
+        {530, 2974.9f, 2394.9f, 154.6f},  // Netherstorm
+        {530, -4395.8f, 1292.2f, 85.0f}   // Shadowmoon Valley
+    };
+    static Spot const phase7[] = {
+        {530, -4395.8f, 1292.2f, 85.0f},  // Shadowmoon Valley
+        {530, -3812.5f, 1254.2f, 81.4f},  // Blade's Edge Mountains
+        {530, -3667.5f, 1620.7f, 42.9f}
+    };
+    static Spot const phase8[] = {
+        {530, 12697.7f, -6701.1f, 3.9f},
+        {530, 12603.2f, -6663.8f, 4.9f},
+        {530, 12850.0f, -6900.0f, 5.0f}
+    };
     Spot const* spots = nullptr;
     uint32 count = 0;
-    switch (m_phase)
+    if (IsAhnQirajWarActive())
+    {
+        spots = aqWar;
+        count = 4;
+    }
+    else switch (m_phase)
     {
         case PROGRESSION_PHASE_1: spots = phase1; count = 4; break;
         case PROGRESSION_PHASE_2: spots = phase2; count = 4; break;
         case PROGRESSION_PHASE_3: spots = phase3; count = 3; break;
         case PROGRESSION_PHASE_4: spots = phase4; count = 4; break;
         case PROGRESSION_PHASE_5: spots = phase5; count = 3; break;
+        case PROGRESSION_PHASE_6: spots = phase6; count = 3; break;
+        case PROGRESSION_PHASE_7: spots = phase7; count = 3; break;
+        case PROGRESSION_PHASE_8: spots = phase8; count = 3; break;
         default: return false;
     }
 
